@@ -76,7 +76,7 @@ for item in zin.infolist():
     zi.compress_type = item.compress_type
     zi.external_attr = item.external_attr
     zi.create_system = item.create_system
-    zout.writestr(zi, data)
+    zout.writestr(zi, data, compress_type=item.compress_type)
 zout.close()
 zin.close()
 tmp.replace(apk)
@@ -96,8 +96,8 @@ echo "== 4. Tanda tangan =="
   --out "$OUT_APK" "$WORK/aligned.apk"
 
 echo "== 5. Verifikasi =="
-"$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK" | head -20
-"$BUILD_TOOLS/aapt2" dump badging "$OUT_APK" 2>/dev/null | head -4 || true
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK" | sed -n '1,20p'
+"$BUILD_TOOLS/aapt2" dump badging "$OUT_APK" 2>/dev/null | sed -n '1,4p' || true
 python3 - "$OUT_APK" <<'PY'
 import io, sys, tarfile, zipfile
 
