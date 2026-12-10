@@ -106,9 +106,12 @@ data = z.read("assets/alpine-minirootfs.tar")
 print("Asset rootfs di APK akhir:", len(data), "byte")
 t = tarfile.open(fileobj=io.BytesIO(data))
 names = set(t.getnames())
-for want in ["./etc/os-release", "./usr/local/bin/apk", "./bin/busybox", "./usr/bin/apt-get", "./etc/pip.conf"]:
+for want in ["./etc/os-release", "./usr/local/bin/apk", "./usr/bin/busybox", "./usr/bin/apt-get", "./etc/pip.conf"]:
     print(want, "ADA" if want in names else "TIDAK ADA")
     assert want in names, want
+bin_member = t.getmember("./bin")
+print("./bin symlink ->", bin_member.linkname)
+assert bin_member.issym() and bin_member.linkname == "usr/bin", "./bin harus symlink ke usr/bin (usrmerge)"
 f = t.extractfile("./etc/os-release")
 text = f.read().decode()
 assert "ID=ubuntu" in text
