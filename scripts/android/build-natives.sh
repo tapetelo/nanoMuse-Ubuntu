@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build everything the Gradle build needs but does not build itself:
 #   proot (our fork, submodule android/deps/proot)  -> assets/proot-aarch64 + jniLibs
-#   the Alpine root file system                      -> assets/alpine-minirootfs.tar.gz
+#   the Ubuntu root file system                      -> assets/ubuntu-rootfs.tar.gz
 #   rclone.aar (gomobile, deps/rclone-mobile)        -> app/libs/rclone.aar
 # All three are git-ignored build artifacts. Each step is skipped when its
 # output exists; pass --force to rebuild.
@@ -45,10 +45,10 @@ else
   echo "== proot: present"
 fi
 
-if [ $force = 1 ] || [ ! -f "$ASSETS/alpine-minirootfs.tar.gz" ]; then
-  echo "== alpine root file system"
+if [ $force = 1 ] || [ ! -f "$ASSETS/ubuntu-rootfs.tar.gz" ]; then
+  echo "== ubuntu root file system"
   # proot-aarch64 already exists, so the script only downloads the rootfs.
-  (cd "$NM_ANDROID" && bash scripts/prepare_android_sandbox.sh)
+  (cd "$NM_ANDROID" && FORCE_ROOTFS=$force bash scripts/prepare_android_sandbox.sh)
 else
   echo "== rootfs: present"
 fi
@@ -69,4 +69,4 @@ fi
 
 python3 "$ALIGNMENT_CHECK" "$ASSETS/proot-aarch64"
 python3 "$ALIGNMENT_CHECK" "$LIBS/rclone.aar"
-ls -la "$ASSETS/proot-aarch64" "$ASSETS/alpine-minirootfs.tar.gz" "$JNI"/*.so "$LIBS/rclone.aar"
+ls -la "$ASSETS/proot-aarch64" "$ASSETS/ubuntu-rootfs.tar.gz" "$JNI"/*.so "$LIBS/rclone.aar"
