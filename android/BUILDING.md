@@ -2,7 +2,7 @@
 
 Minis ships a full Linux sandbox inside the app, so a first build is not just
 "open the project and press Run": the native dependencies (iSH on iOS, PRoot on
-Android, FFmpeg, LAME) and the Alpine rootfs are **built from source by the
+Android, FFmpeg, LAME) and the Ubuntu rootfs (Android; iOS still uses Alpine) are **built from source by the
 scripts in `deps/`**, not committed as binaries. Budget ~30–60 minutes for the
 first build; afterwards the artifacts are cached on disk and normal builds are
 fast.
@@ -163,7 +163,7 @@ image.
 
 ```sh
 ./deps/build_proot.sh              # → assets/proot-aarch64, jniLibs/arm64-v8a/*.so
-./scripts/prepare_android_sandbox.sh   # → assets/alpine-minirootfs.tar.gz
+./scripts/prepare_android_sandbox.sh   # → assets/ubuntu-rootfs.tar.gz
 ```
 
 - **`build_proot.sh`** cross-compiles a static `libtalloc` and the
@@ -174,7 +174,7 @@ image.
 
   The loaders are required, not optional. Android 10+ enforces W^X for
   `untrusted_app`: nothing labelled `app_data_file` — which includes the whole
-  extracted Alpine rootfs under the app's `files/` dir — can ever be executed.
+  extracted Ubuntu rootfs under the app's `files/` dir — can ever be executed.
   Only `nativeLibraryDir`, populated from `lib/**/*.so` in the APK, is
   executable, so the loader lives there and maps guest binaries itself instead
   of relying on the kernel's `execve`. (proot can normally extract an embedded
@@ -185,8 +185,10 @@ image.
   Artifacts are **not** byte-identical across NDK releases; the loader's code
   differs between toolchain generations. Functionally equivalent — don't expect
   checksums to match someone else's build.
-- **`prepare_android_sandbox.sh`** downloads the Alpine aarch64 minirootfs into
-  `assets/`.
+- **`prepare_android_sandbox.sh`** downloads Ubuntu Base 24.04 arm64 (SHA256
+  verified), installs the sandbox packages with apt-get under proot+qemu,
+  and packs `assets/ubuntu-rootfs.tar.gz`. On x86_64 hosts it needs
+  `qemu-user-static` and host `proot`.
 
 Both write into `src/android/app/src/main/`, and their outputs are gitignored —
 they are build artifacts, so rerun the scripts rather than committing them.
