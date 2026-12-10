@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import com.openminis.app.R
-import io.github.nanomuse.sandbox.AlpineShellFiles
+import io.github.nanomuse.sandbox.UbuntuShellFiles
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
@@ -36,19 +36,24 @@ sealed class RootfsInstallState {
 }
 
 /**
- * Manages Alpine Linux rootfs installation and PRoot binary extraction.
+ * Manages Ubuntu Linux rootfs installation and PRoot binary extraction.
  * Corresponds to iOS RootfsManager.swift.
  */
 class RootfsManager private constructor(private val context: Context) {
 
-    val rootfsDir: File = File(context.filesDir, "alpine-rootfs")
+    // nanoMuse Ubuntu fork: a new directory name so an upgrade from the
+    // Alpine build extracts a fresh Ubuntu rootfs instead of reusing the
+    // Alpine one. /root is migrated from the legacy directory on first
+    // install (see migrateLegacyRootHome).
+    val rootfsDir: File = File(context.filesDir, "ubuntu-rootfs")
+    private val legacyRootfsDir: File = File(context.filesDir, "alpine-rootfs")
     val prootBinary: File = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
 
     private val archFile: File get() = File(rootfsDir, ".arch")
 
     val isInstalled: Boolean
         get() = rootfsDir.exists() && archFile.exists() &&
-                archFile.readText().trim() == ARCH
+                archFile.readText().trim() == ARCH && isUbuntuRootfs()
 
     /**
      * Observable install progress. UI layers (OnboardingScreen,
@@ -62,8 +67,8 @@ class RootfsManager private constructor(private val context: Context) {
     val installState: StateFlow<RootfsInstallState> = _installState.asStateFlow()
 
     /**
-     * Install Alpine rootfs from assets if not already present.
-     * Extracts alpine-minirootfs.tar.gz using manual POSIX tar parsing.
+     * Install Ubuntu rootfs from assets if not already present.
+     * Extracts ubuntu-rootfs.tar.gz using manual POSIX tar parsing.
      * Progress is published to [installState] (Preparing → Extracting(f) →
      * Finalizing → Installed / Failed).
      */
@@ -76,13 +81,13 @@ class RootfsManager private constructor(private val context: Context) {
         try {
             if (isInstalled) {
                 // nanoMuse: an upgrade keeps the rootfs, including a missing guest shell.
-                AlpineShellFiles.restoreMissing(rootfsDir, ::extractBundledRootfs)
+                UbuntuShellFiles.restoreMissing(rootfsDir, ::extractBundledRootfs)
                 _installState.value = RootfsInstallState.Installed
                 return
             }
 
             _installState.value = RootfsInstallState.Preparing
-            Log.i(TAG, "Installing Alpine rootfs...")
+            Log.i(TAG, "Installing Ubuntu rootfs...")
 
             // Clean up any partial install
             if (rootfsDir.exists()) {
@@ -96,7 +101,8 @@ class RootfsManager private constructor(private val context: Context) {
 
             // nanoMuse: the tar reader can skip a failed symlink. Verify the shell before marking
             // this installation complete; a healthy rootfs does not open the archive again.
-            AlpineShellFiles.restoreMissing(rootfsDir, ::extractBundledRootfs)
+            UbuntuShellFiles.restoreMissing(rootfsDir, ::extractBundledRootfs)
+            migrateLegacyRootHome()
             archFile.writeText(ARCH)
 
             // Pre-create /var/minis directories. Mirrors iOS
@@ -130,6 +136,36 @@ class RootfsManager private constructor(private val context: Context) {
             Log.e(TAG, "Rootfs installation failed", t)
             _installState.value = RootfsInstallState.Failed(t.message ?: t.javaClass.simpleName)
             throw t
+        }
+    }
+
+    /** True when the extracted rootfs identifies as Ubuntu. */
+    private fun isUbuntuRootfs(): Boolean {
+        val osRelease = File(rootfsDir, "etc/os-release")
+        return try {
+            osRelease.isFile && osRelease.readText().lineSequence()
+                .any { it.trim() == "ID=ubuntu" }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * One-time migration from the Alpine build: copy the legacy /root
+     * home into the fresh Ubuntu rootfs so user files survive the fork
+     * upgrade. The legacy directory is left in place (the user can
+     * delete it from Storage settings); workspace data under
+     * /var/minis lives outside the rootfs and needs no migration.
+     */
+    private fun migrateLegacyRootHome() {
+        val legacyRoot = File(legacyRootfsDir, "root")
+        if (!legacyRoot.isDirectory) return
+        val target = File(rootfsDir, "root")
+        try {
+            legacyRoot.copyRecursively(target, overwrite = false)
+            Log.i(TAG, "Migrated legacy Alpine /root into Ubuntu rootfs")
+        } catch (e: Exception) {
+            Log.w(TAG, "Legacy /root migration failed: ${e.message}")
         }
     }
 
@@ -274,7 +310,7 @@ class RootfsManager private constructor(private val context: Context) {
 
     /**
      * Read system DNS servers and search domains from ConnectivityManager,
-     * then write resolv.conf into the Alpine rootfs.
+     * then write resolv.conf into the Ubuntu rootfs.
      * Mirrors iOS ISHKernel.configureDns / refreshDns.
      * Falls back to 8.8.8.8 / 8.8.4.4 if no system DNS available.
      */
@@ -368,7 +404,7 @@ class RootfsManager private constructor(private val context: Context) {
         }
 
         // Mirror iOS removeExternallyManagedMarker() — drop PEP 668 marker so
-        // `pip install` Just Works inside this embedded Alpine rootfs even
+        // `pip install` Just Works inside this embedded Ubuntu rootfs even
         // when the shipped pip.conf isn't being read (e.g. pip invoked with
         // --isolated or via a venv). Safe: this is a single-tenant sandbox.
         val markerRemoved = removeExternallyManagedMarker()
@@ -483,8 +519,12 @@ class RootfsManager private constructor(private val context: Context) {
      * Does not depend on any external library.
      */
     // nanoMuse: a repair extracts only the requested bootstrap entries into an empty directory.
+    // Ubuntu tarballs (GNU tar) may carry GNU longname ('L') and pax ('x')
+    // headers for paths over 100 chars; both override the next entry name.
     internal fun extractTar(input: InputStream, targetDir: File, members: Set<String>? = null) {
         val header = ByteArray(512)
+        var pendingName: String? = null
+        var pendingLink: String? = null
 
         while (true) {
             val bytesRead = readFully(input, header)
@@ -497,16 +537,43 @@ class RootfsManager private constructor(private val context: Context) {
             val modeOctal = extractString(header, 100, 8)
             val sizeOctal = extractString(header, 124, 12)
             val typeFlag = header[156].toInt().toChar()
-            val linkName = extractString(header, 157, 100)
+            var linkName = extractString(header, 157, 100)
             val mode = modeOctal.trim().toIntOrNull(8) ?: 0
+            val size = sizeOctal.trim().toLongOrNull(8) ?: 0L
+
+            if (typeFlag == 'L' || typeFlag == 'K') {
+                // GNU long name / long link target for the NEXT entry.
+                val data = readEntryData(input, size)
+                val value = String(data, Charset.forName("UTF-8")).trimEnd('\u0000')
+                if (typeFlag == 'L') pendingName = value else pendingLink = value
+                continue
+            }
+            if (typeFlag == 'x' || typeFlag == 'g') {
+                // pax extended header: "len key=value\n" records.
+                val data = String(readEntryData(input, size), Charset.forName("UTF-8"))
+                if (typeFlag == 'x') {
+                    for (record in data.split('\n')) {
+                        val eq = record.indexOf('=')
+                        if (eq < 0) continue
+                        val key = record.substring(record.indexOf(' ') + 1, eq)
+                        val value = record.substring(eq + 1)
+                        if (key == "path") pendingName = value
+                        if (key == "linkpath") pendingLink = value
+                    }
+                }
+                continue
+            }
 
             // Handle GNU/POSIX long names via prefix field (bytes 345-500)
             val prefix = extractString(header, 345, 155)
-            val fullName = if (prefix.isNotEmpty()) "$prefix/$name" else name
+            var fullName = if (prefix.isNotEmpty()) "$prefix/$name" else name
+            pendingName?.let { fullName = it }
+            pendingLink?.let { linkName = it }
+            pendingName = null
+            pendingLink = null
 
             if (fullName.isEmpty()) break
 
-            val size = sizeOctal.trim().toLongOrNull(8) ?: 0L
             // nanoMuse: skip entries outside the repair set, including all unrelated links.
             if (members != null && fullName.removePrefix("./") !in members) {
                 skipFully(input, (size + 511) / 512 * 512)
@@ -516,13 +583,16 @@ class RootfsManager private constructor(private val context: Context) {
 
             when (typeFlag) {
                 '5', 'D' -> {
-                    // Directory
-                    outFile.mkdirs()
+                    // Directory (a merged-usr dir may already exist as a symlink)
+                    if (!java.nio.file.Files.isSymbolicLink(outFile.toPath())) {
+                        outFile.mkdirs()
+                    }
                 }
                 '2' -> {
-                    // Symbolic link
+                    // Symbolic link (replace any existing entry)
                     outFile.parentFile?.mkdirs()
                     try {
+                        java.nio.file.Files.deleteIfExists(outFile.toPath())
                         java.nio.file.Files.createSymbolicLink(
                             outFile.toPath(),
                             java.nio.file.Paths.get(linkName)
@@ -532,9 +602,12 @@ class RootfsManager private constructor(private val context: Context) {
                         Log.w(TAG, "Failed to create symlink: $fullName -> $linkName")
                     }
                 }
-                '0', '\u0000' -> {
-                    // Regular file (type '0' or null/legacy)
+                '0', '7', '\u0000' -> {
+                    // Regular file (type '0', contiguous '7', or null/legacy)
                     outFile.parentFile?.mkdirs()
+                    if (java.nio.file.Files.isSymbolicLink(outFile.toPath())) {
+                        java.nio.file.Files.delete(outFile.toPath())
+                    }
                     outFile.outputStream().use { output ->
                         var remaining = size
                         val buf = ByteArray(8192)
@@ -559,24 +632,43 @@ class RootfsManager private constructor(private val context: Context) {
                     continue // Already consumed data + padding
                 }
                 '1' -> {
-                    // Hard link — create a copy
+                    // Hard link — create a copy (PRoot link2symlink makes
+                    // real hardlinks unnecessary and Android /data refuses
+                    // cross-directory ones anyway).
                     outFile.parentFile?.mkdirs()
                     val linkTarget = File(targetDir, linkName)
                     if (linkTarget.exists()) {
                         linkTarget.copyTo(outFile, overwrite = true)
+                        if (linkTarget.canExecute()) outFile.setExecutable(true, false)
+                    } else {
+                        Log.w(TAG, "Hard link target missing: $fullName -> $linkName")
                     }
                 }
                 else -> {
-                    // Unknown type, skip data
+                    // Unknown type (device nodes, fifos), skip data
                 }
             }
 
             // Skip data blocks for non-file entries that we didn't consume above
-            if (typeFlag != '0' && typeFlag != '\u0000' && size > 0) {
+            if (typeFlag != '0' && typeFlag != '7' && typeFlag != '\u0000' && size > 0) {
                 val blocks = (size + 511) / 512 * 512
                 skipFully(input, blocks)
             }
         }
+    }
+
+    /** Read one tar entry's data blocks (for GNU longname / pax headers). */
+    private fun readEntryData(input: InputStream, size: Long): ByteArray {
+        val data = ByteArray(size.toInt())
+        var offset = 0
+        while (offset < data.size) {
+            val n = input.read(data, offset, data.size - offset)
+            if (n < 0) throw java.io.EOFException("Incomplete tar header entry")
+            offset += n
+        }
+        val remainder = (size % 512).toInt()
+        if (remainder != 0) skipFully(input, (512 - remainder).toLong())
+        return data
     }
 
     internal fun extractString(header: ByteArray, offset: Int, length: Int): String {
@@ -654,9 +746,9 @@ class RootfsManager private constructor(private val context: Context) {
 
     companion object {
         private const val TAG = "RootfsManager"
-        private const val ARCH = "aarch64"
-        private const val ROOTFS_ASSET = "alpine-minirootfs.tar.gz"
-        private const val ROOTFS_ASSET_TAR = "alpine-minirootfs.tar"
+        private const val ARCH = "ubuntu-24.04-aarch64"
+        private const val ROOTFS_ASSET = "ubuntu-rootfs.tar.gz"
+        private const val ROOTFS_ASSET_TAR = "ubuntu-rootfs.tar"
         private const val PROOT_ASSET = "proot-aarch64"
         private const val DEFAULT_MOUNT_ASSET = "default_mount"
 
