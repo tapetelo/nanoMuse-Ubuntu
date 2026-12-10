@@ -10,8 +10,8 @@
 #   KEYSTORE_PASSWORD   password keystore (wajib)
 #   KEY_ALIAS           alias kunci (wajib)
 #   KEY_PASSWORD        password kunci (wajib)
-#   OFFICIAL_APK_URL    URL APK resmi (default: rilis v1.0.10 upstream)
-#   OFFICIAL_APK_SHA256 SHA256 APK resmi (default: checksum rilis v1.0.10)
+#   OFFICIAL_APK_URL    URL APK resmi (default: rilis v1.0.11 upstream)
+#   OFFICIAL_APK_SHA256 SHA256 APK resmi (default: checksum rilis v1.0.11)
 #   OUT_APK             path keluaran (default: dist/nanoMuse-ubuntu-arm64.apk)
 #   ANDROID_HOME        lokasi Android SDK (untuk build-tools)
 set -euo pipefail
@@ -20,8 +20,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEFAULT_MOUNT="$REPO_ROOT/android/src/android/app/src/main/assets/default_mount"
 
-OFFICIAL_APK_URL="${OFFICIAL_APK_URL:-https://github.com/nano-muse/nanoMuse/releases/download/v1.0.10/nanoMuse-1.0.10-arm64.apk}"
-OFFICIAL_APK_SHA256="${OFFICIAL_APK_SHA256:-6e44ba06e18f149e88fedb72bede9494656dade604343b54cf316c1bde32b696}"
+OFFICIAL_APK_URL="${OFFICIAL_APK_URL:-https://github.com/nano-muse/nanoMuse/releases/download/v1.0.11/nanoMuse-1.0.11-arm64.apk}"
+OFFICIAL_APK_SHA256="${OFFICIAL_APK_SHA256:-a3b04ff70b276740c8273ee7f263e39bebf70196d81ff33f25edc657d93fdf07}"
 OUT_APK="${OUT_APK:-$REPO_ROOT/dist/nanoMuse-ubuntu-arm64.apk}"
 
 : "${ROOTFS_TAR:?ROOTFS_TAR belum diset}"
