@@ -8,8 +8,9 @@ PRoot-nya.
 ## Basis
 
 - Upstream: [nano-muse/nanoMuse](https://github.com/nano-muse/nanoMuse)
-- Commit basis branch `ubuntu-rootfs`:
+- Commit basis patch source branch `ubuntu-rootfs`:
   `0290fd61f319ae555d7abe9f2d74f53946cd9099` (nanoMuse 1.0.10, versionCode 54)
+- Basis repack APK saat ini: upstream v1.0.11 (versionCode 58)
 - Lisensi: GPL-3.0-or-later, sama seperti upstream (lihat `LICENSE`).
 
 ## Apa yang berubah
@@ -30,7 +31,7 @@ PRoot-nya.
 ### Lewat GitHub Actions (disarankan)
 
 Workflow `.github/workflows/ubuntu-apk.yml` membangun APK dengan metode
-repack: mengunduh APK resmi upstream v1.0.10 (SHA256 diverifikasi),
+repack: mengunduh APK resmi upstream v1.0.11 (SHA256 diverifikasi),
 membangun rootfs Ubuntu, mengganti asset rootfs, lalu menandatangani APK.
 
 1. Atur empat secrets di repo (Settings → Secrets and variables → Actions):
