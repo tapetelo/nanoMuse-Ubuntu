@@ -1,4 +1,4 @@
-> **Fork Ubuntu:** repo ini adalah fork nanoMuse yang mengganti sandbox Alpine di Android dengan **Ubuntu 24.04 arm64** (basis upstream v1.0.10). Unduh APK siap pasang di [Releases](https://github.com/tapetelo/nanoMuse-Ubuntu/releases), dan baca [dokumentasi fork](docs/ubuntu-fork.md) untuk cara pasang, build, dan rilis. README upstream asli ada di bawah ini.
+> **Fork Ubuntu:** repo ini adalah fork nanoMuse yang mengganti sandbox Alpine di Android dengan **Ubuntu 24.04 arm64** (basis upstream v1.0.11). Unduh APK siap pasang di [Releases](https://github.com/tapetelo/nanoMuse-Ubuntu/releases), dan baca [dokumentasi fork](docs/ubuntu-fork.md) untuk cara pasang, build, dan rilis. README upstream asli ada di bawah ini.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/nano-muse/nanoMuse/main/assets/brand/nanomuse-cover.png" alt="nanoMuse: an open-source personal agent for every device you own">
