@@ -124,7 +124,7 @@ android {
         if (project.findProperty("nm.abi") == "x86_64") {
             // An explicit list replaces AGP's defaults, so retain its normal hidden-file filters.
             ignoreAssetsPatterns += "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~".split(":")
-            ignoreAssetsPatterns += listOf("proot-aarch64", "alpine-minirootfs.tar.gz", "alpine-minirootfs.tar")
+            ignoreAssetsPatterns += listOf("proot-aarch64", "ubuntu-rootfs.tar.gz", "ubuntu-rootfs.tar")
         }
     }
 
