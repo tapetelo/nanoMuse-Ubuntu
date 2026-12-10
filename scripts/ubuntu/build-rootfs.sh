@@ -145,7 +145,7 @@ echo "== 8. Kemas tar ustar =="
 # Parser tar di aplikasi hanya mendukung ustar (name 100 + prefix 155) dan
 # mengekstrak hardlink sebagai salinan; karena itu format ustar +
 # hard-dereference, dan periksa path terpanjang (batas ustar 255 karakter).
-LONGEST="$(cd "$ROOTFS" && $SUDO find . -printf '%p\n' | awk '{print length}' | sort -rn | head -1)"
+LONGEST="$(cd "$ROOTFS" && $SUDO find . -printf '%p\n' | awk '{ if (length > m) m = length } END { print m + 0 }')"
 echo "Path terpanjang: $LONGEST karakter"
 [ "$LONGEST" -le 255 ] || { echo "Path melebihi batas ustar"; exit 1; }
 $SUDO tar --format=ustar --hard-dereference --numeric-owner --owner=0 --group=0 \
