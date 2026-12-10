@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.util.regex.Pattern
 
 /**
- * Detects busybox-ash-incompatible bash syntax so `shell_execute` can install +
+ * Detects dash-incompatible bash syntax so `shell_execute` can install +
  * switch to bash only when needed (T-bash-on-demand). The rule table and its
  * fix hints are the SHARED JSON (assets/bashism/bashism_rules.json, generated
  * from src/shared/bashism — the same file iOS loads), so the two platforms can
@@ -96,7 +96,12 @@ object BashismDetector {
                         name = r.getString("name"),
                         tier = tier,
                         regex = pattern,
-                        behaviorNote = r.optString("behaviorNote"),
+                        // The shared rule table is written for Alpine/ash
+                        // (iOS parity); this Android build runs dash, so
+                        // reword the notes the model sees.
+                        behaviorNote = r.optString("behaviorNote")
+                            .replace("busybox sh", "/bin/sh (dash)")
+                            .replace("busybox", "dash"),
                         fixHint = r.optString("fixHint"),
                     )
                 )
