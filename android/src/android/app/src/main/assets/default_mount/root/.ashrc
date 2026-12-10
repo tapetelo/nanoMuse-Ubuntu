@@ -1,5 +1,5 @@
-# Interactive ash configuration
-# Sourced via ENV=$HOME/.ashrc set in /etc/profile.d/minis.sh.
+# Interactive sh configuration (dash, via ENV; also sourced by bash
+# through ~/.bashrc for the aliases below).
 
 # Common quality-of-life aliases.
 alias ll='ls -alF'
