@@ -1,25 +1,29 @@
 # MinisApp shell configuration
 # Loaded by /etc/profile via the profile.d mechanism (login shells only).
-# Ubuntu: /bin/sh is dash, bash is installed alongside. Keep this file
-# POSIX so both dash and bash can source it.
 
-# Prompt parity with iOS — `root@minis:/var/minis#`. The literal "minis"
-# keeps the prompt stable regardless of /etc/hostname. Bash understands
-# \u and \w; dash expands PS1 via substitution, so render ~ for $HOME.
+# T294: prompt parity with iOS — `root@minis:/var/minis#`. iOS bakes the
+# literal "minis" into PS1 (deps/prepare_alpine_rootfs.sh) rather than
+# relying on \h, so the prompt is stable regardless of what /etc/hostname
+# happens to contain. We do the same on Android so a fresh install
+# matches without needing a rootfs rebuild.
+# Ubuntu fork: /bin/sh is dash, which does not expand \u/\w in PS1; bash does.
+# dash does expand PS1 with parameter/command substitution, so render the
+# working directory with a command substitution (~ for $HOME) instead of
+# the literal \w that v1 showed on the phone (root@minis:\w$).
 if [ -n "${BASH_VERSION:-}" ]; then
   export PS1='\u@minis:\w\$ '
 else
   export PS1='root@minis:$(case "$PWD" in "$HOME") echo "~";; "$HOME"/*) echo "~${PWD#$HOME}";; *) echo "$PWD";; esac)$ '
 fi
 
-# Command history (bash reads HISTFILE; dash uses it too when built
-# with line editing). Interactive bash also sources ~/.bashrc, which
-# sources this file, so the settings apply outside login shells too.
+# Enable bash command history with arrow keys
 export HISTFILE="$HOME/.bash_history"
 export HISTSIZE=1000
 
-# Default pager — less is installed in the Ubuntu rootfs; keep explicit
-# for scripts that probe $PAGER.
+# Ubuntu login shell is bash; interactive bash reads ~/.bashrc and /etc/bash.bashrc.
+
+# Default pager — less is preinstalled in this Ubuntu rootfs; keep explicit for scripts
+# that probe $PAGER.
 export PAGER=less
 
 # URL interception: $BROWSER is also seeded directly into every process
@@ -30,7 +34,7 @@ export PAGER=less
 # boot.
 export BROWSER=/usr/local/bin/minis-open
 
-# PRoot's link2symlink extension creates .l2s.* sentinel files alongside
+# T222: PRoot's link2symlink extension creates .l2s.* sentinel files alongside
 # every hardlinked file. uv's default `hardlink` mode tries to re-link these
 # sentinels when populating site-packages, which PRoot rejects with EPERM.
 # Force uv to symlink package files instead — the sentinels are then never
