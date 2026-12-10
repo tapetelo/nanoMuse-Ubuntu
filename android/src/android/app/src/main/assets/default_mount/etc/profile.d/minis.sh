@@ -6,16 +6,23 @@
 # relying on \h, so the prompt is stable regardless of what /etc/hostname
 # happens to contain. We do the same on Android so a fresh install
 # matches without needing a rootfs rebuild.
-export PS1='\u@minis:\w\$ '
+# Ubuntu fork: /bin/sh is dash, which does not expand \u/\w in PS1; bash does.
+# dash does expand PS1 with parameter/command substitution, so render the
+# working directory with a command substitution (~ for $HOME) instead of
+# the literal \w that v1 showed on the phone (root@minis:\w$).
+if [ -n "${BASH_VERSION:-}" ]; then
+  export PS1='\u@minis:\w\$ '
+else
+  export PS1='root@minis:$(case "$PWD" in "$HOME") echo "~";; "$HOME"/*) echo "~${PWD#$HOME}";; *) echo "$PWD";; esac)$ '
+fi
 
-# Enable ash command history with arrow keys
-export HISTFILE="$HOME/.ash_history"
+# Enable bash command history with arrow keys
+export HISTFILE="$HOME/.bash_history"
 export HISTSIZE=1000
 
-# Point ENV to .ashrc so interactive ash picks up line-editing config
-export ENV="$HOME/.ashrc"
+# Ubuntu login shell is bash; interactive bash reads ~/.bashrc and /etc/bash.bashrc.
 
-# Default pager — less is standard on Alpine; keep explicit for scripts
+# Default pager — less is preinstalled in this Ubuntu rootfs; keep explicit for scripts
 # that probe $PAGER.
 export PAGER=less
 

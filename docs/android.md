@@ -222,7 +222,7 @@ turn counts its own wait.
 
 | | |
 | --- | --- |
-| **The agent, on the phone** | A sandboxed Alpine Linux, a real shell, files, a browser, MCP servers, skills in the Agent Skills format, memory, scheduled tasks; approvals before deleting, sending or paying. The model is the account's or your own; with your own key the chat itself goes from the phone to that provider and never through the project's relay, and from 1.0.7 the finished turn is added to your account's record afterwards (the model's id and the turn, never the key) so your other devices have it ([cloud.md](cloud.md#the-record)). |
+| **The agent, on the phone** | A sandboxed Ubuntu Linux, a real shell, files, a browser, MCP servers, skills in the Agent Skills format, memory, scheduled tasks; approvals before deleting, sending or paying. The model is the account's or your own; with your own key the chat itself goes from the phone to that provider and never through the project's relay, and from 1.0.7 the finished turn is added to your account's record afterwards (the model's id and the turn, never the key) so your other devices have it ([cloud.md](cloud.md#the-record)). |
 | **Hands** (`hands/`) | With *Hands* on and the accessibility service enabled, the agent looks at the phone's screen and taps, types and swipes in its apps: the last rung after APIs, fetches and the browser. In the default foreground mode, a stage over the app shows where it is about to tap and a capsule with the step and **Stop**; a glow breathes along the screen's edges (blue working, amber waiting; 2.4 s in, 2.4 s out, like every working light on every client since round 9: nothing runs round the rim or slides down the screen, and the capsule's ring and bars breathe at the same pace; everything holds still under the system's reduce-motion setting); when a tap would send, post or delete, the capsule itself asks (**Allow** / **Deny**, the same request the chat card and the notification show), so you are not pulled back into nanoMuse (money is confirmed with the screen lock in the chat card; the capsule offers *Open* for that one); the capsule only ever answers its own request, never a shell or browser card of another conversation, and **Stop** while a card is waiting denies it and ends the run at once. Passwords and codes are always yours to type. `HandsLoopWatch` checks screenshot progress and short navigation cycles before input. Repeated proposals are blocked and persistent loops end as *infeasible*, as described in [Screen progress checks](#hands-progress). Every step's screenshot is written next to the run's trace under the session's `attachments/hands/<run>/`; the ten newest runs keep all of theirs, an older run keeps its trace and the last screen (the one the chat shows), and past 200 runs the oldest is removed (`HandsTraces`). [gui.md](gui.md) is the design record; the app's own hands are in `io.github.nanomuse.hands`. |
 | **Reach** (`reach/`) | Your computers, from the phone: "say it on the phone, it gets done there" (a shell command, a file, the computer's screen, or a whole task for the nanoMuse running there). The way in is the hub (next row): install nanoMuse Desktop on the computer and sign in with the same account, and it is under *Account → Devices* within seconds, on any network, the only way since 0.1.24 (the local-network host script is gone). *Settings → Computers* lists the account's computers and says which account the phone uses, since a missing computer has nearly always signed in with another one. Approvals are decided on the phone before anything is sent. [every-device.md](every-device.md). |
 | **The hub** (`hub/`) | Every signed-in device of the account meets on the relay's hub: the phone sees your computers, asks them to do things, gets their approvals as cards, and can be asked by them. A foreground service keeps it reachable in the background (Android 13+ asks for the notification permission for that). [hub.md](hub.md). |
@@ -527,7 +527,7 @@ JDK 21 (what CI uses) and the Android SDK (Android Studio installs both); `scrip
 the environment on a bare machine. The project is under `android/src/android`:
 
 ```bash
-bash scripts/android/build-natives.sh   # once: proot, the Alpine rootfs and rclone.aar (NDK r27c, Go 1.25+)
+bash scripts/android/build-natives.sh   # once: proot, the Ubuntu rootfs and rclone.aar (NDK r27c, Go 1.25+; rootfs build needs proot + qemu-user-static on x86_64)
 cd android/src/android
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease      # signed with android/keystore.properties when present
@@ -557,7 +557,7 @@ keytool -genkeypair -keystore ~/.nanomuse-release/nanomuse.jks -alias nanomuse \
 and put its four values in `android/keystore.properties` (git-ignored: `storeFile`,
 `storePassword`, `keyAlias`, `keyPassword`).
 
-The arm64 build checks the finished APK for the PRoot executable, its loaders and the Alpine root filesystem. If the check reports a missing file, run `bash scripts/android/build-natives.sh` from the repository root and assemble the APK again.
+The arm64 build checks the finished APK for the PRoot executable, its loaders and the Ubuntu root filesystem (ID=ubuntu, bash, apt-get, glibc loader). If the check reports a missing file, run `bash scripts/android/build-natives.sh` from the repository root and assemble the APK again.
 
 The build also checks 16 KiB ELF LOAD and RELRO alignment in the 64-bit native libraries,
 including compressed libraries that `zipalign` cannot inspect. JNI, PRoot and Go/rclone
@@ -573,7 +573,7 @@ the package manager's failure code, and `adb shell getconf PAGE_SIZE` reports th
 page size. Share those results and whether this is a first install or an update. Do not
 uninstall an existing copy to diagnose an update failure, as that can remove local data.
 
-The chat-only emulator build (`-Pnm.abi=x86_64`) excludes cached arm64 proot and Alpine root filesystem assets. Switching back to the default arm64 build includes those assets again; no cache deletion is needed.
+The chat-only emulator build (`-Pnm.abi=x86_64`) excludes cached arm64 proot and Ubuntu root filesystem assets. Switching back to the default arm64 build includes those assets again; no cache deletion is needed.
 
 ### Windows with WSL {#windows-wsl}
 

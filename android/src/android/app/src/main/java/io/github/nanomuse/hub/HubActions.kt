@@ -131,7 +131,7 @@ object HubActions {
         .put("sandbox", if (PRootKernel.isBooted) "ready" else "not booted")
         .put("screen", MinisAccessibilityService.getInstance() != null)
         .put("actions", JSONArray(Hub.ACTIONS))
-        .put("note", "shell and files live in the phone's Linux sandbox (Alpine); use `task` for anything that needs the phone's apps")
+        .put("note", "shell and files live in the phone's Linux sandbox (Ubuntu); use `task` for anything that needs the phone's apps")
 
     // ── the sandbox ────────────────────────────────────────────────────────
 

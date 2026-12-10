@@ -67,7 +67,7 @@ object PRootKernel {
         rootfsManager.applyDefaultMountOverlay()
 
         // Re-apply user mirror selections — the overlay above ships stock
-        // config files (pip.conf, .npmrc, repositories) and would otherwise
+        // config files (pip.conf, .npmrc, apt sources) and would otherwise
         // revert user-chosen mirrors on every boot. Mirrors iOS ordering in
         // ISHTerminalView.startShell().
         com.openminis.app.ui.sandbox.MirrorSpeedTestViewModel.applyAllActiveMirrors(context)
@@ -90,7 +90,7 @@ object PRootKernel {
         if (loaderPath.exists()) prootLoaderPath = loaderPath.absolutePath
         if (loader32Path.exists()) prootLoader32Path = loader32Path.absolutePath
 
-        // Set default PATH for Alpine Linux
+        // Set default PATH for Ubuntu Linux
         customEnvironment.putIfAbsent("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/bin")
         customEnvironment.putIfAbsent("HOME", "/root")
 
@@ -100,11 +100,10 @@ object PRootKernel {
         // Mirrors iOS ISHShellExecutor.m:333.
         customEnvironment["BROWSER"] = "/usr/local/bin/minis-open"   // T195: force override; user dotfile BROWSER= would otherwise win
 
-        // ash-specific: ENV points at a file the shell sources on startup.
-        // Our /etc/profile sources /etc/profile.d/*.sh, so non-login shells
-        // (PersistentShell uses plain `/bin/sh`) still pick up HISTFILE,
-        // aliases, and the rest of the shipped profile. Mirrors iOS
-        // ISHShellExecutor.m:326.
+        // dash sources $ENV on interactive startup; /etc/profile in turn
+        // sources /etc/profile.d/*.sh, so terminal shells pick up HISTFILE,
+        // the prompt, and the rest of the shipped profile. Interactive bash
+        // reads ~/.bashrc, which sources the same profile.d file.
         customEnvironment.putIfAbsent("ENV", "/etc/profile")
 
         // Character-set declaration for tools that probe $CHARSET instead of
@@ -134,10 +133,10 @@ object PRootKernel {
         // Mirrored in default_mount/etc/profile.d/minis.sh for login shells.
         customEnvironment.putIfAbsent("UV_LINK_MODE", "symlink")
 
-        // Inject device timezone so Alpine userspace sees local time.
+        // Inject device timezone so Ubuntu userspace sees local time.
         // Mirrors iOS ISHShellExecutor.m:335-353 — uses POSIX TZ format with a
         // fixed name ("LCL") to avoid abbreviations like "GMT+8" which contain
-        // +/- and confuse musl's TZ parser. POSIX sign is reversed from UTC
+        // +/- and confuse TZ parsers. POSIX sign is reversed from UTC
         // offset (UTC+8 → "LCL-8"), matching iOS exactly.
         customEnvironment["TZ"] = posixTz()
 
@@ -219,7 +218,7 @@ object PRootKernel {
     private const val MOUNTS_LINUX_PREFIX = "/var/minis/mounts/"
 
     // Sentinel in the read-only write-guard wrapper scripts so we can recognize
-    // and remove our own wrappers (vs a user/busybox binary of the same name).
+    // and remove our own wrappers (vs a user/coreutils binary of the same name).
     private const val GUARD_MARKER = "minis-mount-readonly-guard"
 
     /**
@@ -500,7 +499,7 @@ object PRootKernel {
      *   UTC-3:00 → "LCL+3"
      *
      * POSIX TZ sign is inverted relative to UTC offset, and we use the fixed
-     * name "LCL" to avoid musl's confused parsing of abbreviations like
+     * name "LCL" to avoid confused parsing of abbreviations like
      * "GMT+8" (which contain an embedded sign).
      */
     fun posixTz(): String {
@@ -615,11 +614,11 @@ object PRootKernel {
         // T141: Translate hardlink() syscalls to symlink(). Android's /data
         // (ext4/F2FS as mounted by zygote) refuses cross-directory hardlinks
         // for app uids, so PRoot would otherwise pass link() straight through
-        // to the host kernel and the host kernel rejects with EPERM. Alpine's
-        // apk installs busybox-applet packages (binutils, gcc deps, etc.) by
-        // hardlinking ar/ld/nm/strip → busybox; without this flag every such
-        // install fails with "Permission denied". Symlinks are functionally
-        // equivalent for the apk consumer.
+        // to the host kernel and the host kernel rejects with EPERM. dpkg/apt
+        // create hardlinks for some packages (and Ubuntu's merged-usr layout
+        // relies on them in places); without this flag those installs fail
+        // with "Permission denied". Symlinks are functionally equivalent
+        // for the dpkg consumer.
         cmd.add("--link2symlink")
 
         // Set rootfs
@@ -739,7 +738,7 @@ object PRootKernel {
 
     /**
      * Install /usr/local/bin/ wrapper scripts that work around Android-specific
-     * sandbox limitations. These take precedence over /bin/busybox in PATH.
+     * sandbox limitations. These take precedence over /usr/bin in PATH.
      *
      * top: Android's hidepid=2 + SELinux blocks reads of /proc/<other_pid>/stat
      * for non-system UIDs, so plain `top` fails with "can't open 'stat': Permission
@@ -748,18 +747,18 @@ object PRootKernel {
      * Always rewritten so improvements ship with each app update.
      */
     private fun installShellWrappers(binDir: File) {
-        // busybox `top` walks all of /proc and aborts on the first unreadable
+        // procps `top` walks all of /proc and aborts on the first unreadable
         // /proc/<pid>/stat (Android sandbox blocks reads of other UIDs' procfs).
-        // busybox in this rootfs doesn't accept `-p PIDS` either. Workaround:
+        // `top -p` still reads every /proc entry it is given. Workaround:
         // simulate `top` with `ps` in a refresh loop, scoped to our session
         // (only PIDs whose /proc/<pid>/stat is actually readable by us).
         val topWrapper = File(binDir, "top")
         topWrapper.writeText(
             """#!/bin/sh
             |# Auto-installed by MinisApp PRootKernel.
-            |# busybox top walks all of /proc and aborts on the first unreadable
+            |# top walks all of /proc and aborts on the first unreadable
             |# entry under Android's procfs hidepid restrictions, and this build
-            |# of busybox doesn't accept `-p`. Emulate `top` with `ps` over the
+            |# entry it cannot read. Emulate `top` with procps `ps` over the
             |# PIDs we can actually inspect.
             |
             |# Parse a few common top-style flags so existing muscle memory works.
@@ -805,7 +804,7 @@ object PRootKernel {
             |    visible=${'$'}(echo "${'$'}pids" | tr ',' '\n' | wc -l)
             |    printf 'top — up %dd %02d:%02d  visible processes: %d (own session only)\n' "${'$'}days" "${'$'}hours" "${'$'}mins" "${'$'}visible"
             |    printf '%s\n' '  PID USER     STAT  RSS  PPID COMMAND'
-            |    /bin/busybox ps -o pid,user,stat,rss,ppid,comm 2>/dev/null \
+            |    /usr/bin/ps -o pid,user,stat,rss,ppid,comm 2>/dev/null \
             |        | awk -v pids=",${'$'}pids," 'NR==1 {next} {if (index(pids,","${'$'}1",")) print "  " ${'$'}0}'
             |}
             |
@@ -879,7 +878,7 @@ object PRootKernel {
         val configFile = File(rootfs, "var/minis/.mount-readonly-prefixes")
 
         if (readOnlyLinuxPrefixes.isEmpty()) {
-            // No read-only mounts — remove the config + wrappers so plain busybox
+            // No read-only mounts — remove the config + wrappers so plain coreutils
             // commands run unimpeded.
             runCatching { configFile.delete() }
             for (name in guardedCmds) {
@@ -915,7 +914,7 @@ object PRootKernel {
                 |        done < "${'$'}cfg"
                 |    done
                 |fi
-                |exec /bin/busybox $name "${'$'}@"
+                |exec /usr/bin/$name "${'$'}@"
                 |""".trimMargin(),
             )
             wrapper.setExecutable(true, false)

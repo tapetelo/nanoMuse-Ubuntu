@@ -1,4 +1,4 @@
-"""Verify the PRoot executables and Alpine shell shipped in an arm64 APK."""
+"""Verify the PRoot executables and Ubuntu shell shipped in an arm64 APK."""
 
 import argparse
 import sys
@@ -33,16 +33,38 @@ def verify_sandbox(apk: Path) -> None:
                 raise ValueError(f"{name}: missing the PRoot native offload extension")
 
         # RootfsManager prefers the gzip asset. AAPT can also package it as a plain tar.
-        asset = "assets/alpine-minirootfs.tar.gz"
+        asset = "assets/ubuntu-rootfs.tar.gz"
         if asset not in archive.namelist():
-            asset = "assets/alpine-minirootfs.tar"
+            asset = "assets/ubuntu-rootfs.tar"
         mode: Literal["r:gz", "r:"] = "r:gz" if asset.endswith(".gz") else "r:"
         with archive.open(asset) as stream, tarfile.open(fileobj=stream, mode=mode) as rootfs:
             members = {str(PurePosixPath(m.name)): m for m in rootfs}
-            shell = members["bin/sh"]
-            if not shell.issym() or shell.linkname not in ("/bin/busybox", "busybox"):
-                raise ValueError(f"{asset}: expected the Alpine /bin/sh link to BusyBox")
-            for path in ("bin/busybox", "lib/ld-musl-aarch64.so.1"):
+
+            def member_text(path: str) -> str:
+                entry = members[path]
+                extracted = rootfs.extractfile(entry)
+                assert extracted is not None
+                with extracted:
+                    return extracted.read().decode("utf-8", "replace")
+
+            # The rootfs must identify as Ubuntu (merged-usr: etc/os-release
+            # is a symlink to usr/lib/os-release, so read the regular file).
+            os_release_path = next(
+                p for p in ("usr/lib/os-release", "etc/os-release")
+                if p in members and members[p].isfile()
+            )
+            if "ID=ubuntu" not in member_text(os_release_path):
+                raise ValueError(f"{asset}: {os_release_path} does not contain ID=ubuntu")
+
+            # /bin/sh is dash in Ubuntu (usr/bin/sh -> dash); bash must exist.
+            shell = members.get("usr/bin/sh") or members["bin/sh"]
+            if shell.issym() and shell.linkname not in ("dash", "/bin/dash", "bash", "/bin/bash"):
+                raise ValueError(f"{asset}: expected the Ubuntu /bin/sh link to dash, got {shell.linkname}")
+            for path in (
+                "usr/bin/bash",
+                "usr/bin/apt-get",
+                "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+            ):
                 entry = members[path]
                 if not entry.isfile() or not (entry.mode & 0o111):
                     raise ValueError(f"{asset}: {path} must be executable")
@@ -61,7 +83,7 @@ def main() -> int:
     except (BadZipFile, OSError, EOFError, KeyError, tarfile.TarError, ValueError) as exc:
         print(f"{args.apk}: invalid arm64 sandbox: {exc}", file=sys.stderr)
         return 1
-    print(f"{args.apk}: verified arm64 PRoot, loaders and Alpine shell")
+    print(f"{args.apk}: verified arm64 PRoot, loaders and Ubuntu shell")
     return 0
 
 

@@ -25,8 +25,8 @@ class SandboxPathsTest {
     }
 
     @Test fun `inside accepts the root and its descendants, not siblings with the same prefix`() {
-        val root = tmp.newFolder("alpine-rootfs")
-        val sibling = tmp.newFolder("alpine-rootfs-backup")
+        val root = tmp.newFolder("ubuntu-rootfs")
+        val sibling = tmp.newFolder("ubuntu-rootfs-backup")
         val child = File(root, "root/notes.md")
         assertTrue(SandboxPaths.inside(root, listOf(root)))
         assertTrue(SandboxPaths.inside(child, listOf(root)))
@@ -38,7 +38,7 @@ class SandboxPathsTest {
     }
 
     @Test fun `a symlink made inside the rootfs that points out is outside`() {
-        val root = tmp.newFolder("alpine-rootfs")
+        val root = tmp.newFolder("ubuntu-rootfs")
         val secret = tmp.newFolder("shared_prefs")
         File(secret, "account.xml").writeText("<x/>")
         val link = File(root, "tmp/leak")

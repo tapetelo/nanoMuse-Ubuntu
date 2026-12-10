@@ -19,8 +19,11 @@ package com.openminis.app.sandbox
  * upstream's "Add PR_epoll_wait SIGSYS handler" for a kernel that mis-fires the
  * same way).
  *
- * The symptom distribution is the tell: `apk` is the **only dynamically linked
- * program** in the minirootfs — `/bin/true` and `uname` are busybox symlinks.
+ * The symptom distribution is the tell: in the Alpine minirootfs where
+ * GH#186 was reported, `apk` was the **only dynamically linked program**
+ * (`/bin/true` and `uname` were busybox symlinks). In this Ubuntu rootfs
+ * every core binary is a dynamically linked glibc program, so the same
+ * early-death-during-dynamic-linking signature can hit any of them.
  * That points at the dynamic-loading/mmap path under ptrace, not at file
  * content, and it means any dynamically linked guest binary can be hit, not
  * just apk. Hence this is applied at the sandbox launch layer rather than
@@ -61,7 +64,7 @@ object SeccompFallbackPolicy {
      * Shell/waitpid convention: a process killed by signal N reports 128+N.
      *
      * - 135 = 128+7  SIGBUS  — the reported `apk --version` failure
-     * - 139 = 128+11 SIGSEGV — the reported `apk update` / `apk add` failure
+     * - 139 = 128+11 SIGSEGV — the reported `apk update` / `apk add` failure (apt-get here)
      * - 132 = 128+4  SIGILL  — same family: a mis-mapped/mis-restarted text
      *   segment lands on garbage instructions just as easily as on a bad
      *   address, so it is treated identically.

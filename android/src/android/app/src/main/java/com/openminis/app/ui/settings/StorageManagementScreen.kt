@@ -79,7 +79,8 @@ fun StorageManagementScreen(
         scope.launch {
             isLoading = true
             withContext(Dispatchers.IO) {
-                shellSize = directorySize(File(context.filesDir, "alpine-rootfs"))
+                shellSize = directorySize(File(context.filesDir, "ubuntu-rootfs")) +
+                    directorySize(File(context.filesDir, "alpine-rootfs")) // legacy pre-fork rootfs, if present
                 dbSize = databaseSize(context)
 
                 val allSessions = chatDao.listSessions()
