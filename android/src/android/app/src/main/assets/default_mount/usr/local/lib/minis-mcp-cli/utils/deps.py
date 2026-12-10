@@ -1,7 +1,7 @@
 """Runtime dependency auto-resolution for STDIO MCP servers.
 
 When a server's `command` is something like `npx`/`uvx` that isn't installed in
-the minimal Alpine rootfs, resolve it silently (log only, never touch stdout)
+the Ubuntu rootfs, resolve it silently (log only, never touch stdout)
 so the agent's `minis-mcp-cli call` just works. Shared iOS/Android.
 """
 
@@ -38,14 +38,15 @@ def _run(cmd):
 
 
 # command-name -> install command(s) to try in order.
+_APT = "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends"
 _RESOLVERS = {
-    "npx": ["apk add --quiet nodejs npm"],
-    "node": ["apk add --quiet nodejs npm"],
-    "npm": ["apk add --quiet nodejs npm"],
-    "python3": ["apk add --quiet python3 py3-pip"],
-    "pip": ["apk add --quiet python3 py3-pip"],
-    "uvx": ["pip install --quiet uv", "pip install --quiet --break-system-packages uv"],
-    "uv": ["pip install --quiet uv", "pip install --quiet --break-system-packages uv"],
+    "npx": [_APT + " nodejs npm"],
+    "node": [_APT + " nodejs npm"],
+    "npm": [_APT + " nodejs npm"],
+    "python3": [_APT + " python3 python3-pip python3-venv"],
+    "pip": [_APT + " python3 python3-pip python3-venv"],
+    "uvx": ["python3 -m pip install --quiet uv", "python3 -m pip install --quiet --break-system-packages uv"],
+    "uv": ["python3 -m pip install --quiet uv", "python3 -m pip install --quiet --break-system-packages uv"],
 }
 
 
