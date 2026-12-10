@@ -6,14 +6,13 @@
 # relying on \h, so the prompt is stable regardless of what /etc/hostname
 # happens to contain. We do the same on Android so a fresh install
 # matches without needing a rootfs rebuild.
-# Ubuntu fork: /bin/sh is dash, which does not expand \u/\w in PS1; bash does.
-# dash does expand PS1 with parameter/command substitution, so render the
-# working directory with a command substitution (~ for $HOME) instead of
-# the literal \w that v1 showed on the phone (root@minis:\w$).
+# Ubuntu fork: the fork owner prefers the literal \w prompt (root@minis:\w$)
+# that v1 showed on the phone, over rendering the working directory. dash
+# leaves \w untouched; bash needs it escaped to stay literal.
 if [ -n "${BASH_VERSION:-}" ]; then
-  export PS1='\u@minis:\w\$ '
+  export PS1='root@minis:\\w$ '
 else
-  export PS1='root@minis:$(case "$PWD" in "$HOME") echo "~";; "$HOME"/*) echo "~${PWD#$HOME}";; *) echo "$PWD";; esac)$ '
+  export PS1='root@minis:\w\$ '
 fi
 
 # Enable bash command history with arrow keys
